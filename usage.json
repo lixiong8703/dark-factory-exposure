@@ -1,0 +1,12 @@
+{
+  "harness": "OpenCode (all three seats)",
+  "model_id_in_mandates": "localproxy/glm-4.7-flash",
+  "served_by": "local OpenAI-compatible failover proxy over free-tier APIs; final order Z.AI (glm-4.7-flash requests mapped to glm-4.5-flash) -> NVIDIA (nemotron-3-ultra-550b-a55b) -> OpenRouter. Full churn disclosed in FACTORY.md.",
+  "model_spend_usd": 0,
+  "tokens": null,
+  "tokens_note": "OpenCode seats behind the free-tier proxy do not report token usage; not estimated.",
+  "run_window_utc": {"first_dispatch": "2026-12-19T07:00:38Z", "last_room_message": "2026-12-19T20:08:48Z", "wall_clock_hours": 13.1},
+  "stage_dispatches_utc": {"stage-1": "2026-12-19T07:00:38Z", "stage-2": "2026-12-19T12:33:53Z", "stage-3": "2026-12-19T17:07:37Z", "stage-4": "2026-12-19T18:36:26Z"},
+  "room_messages": {"total": 3684, "text": 108, "task": 788, "tool_call": 1392, "tool_result": 1391, "other": 5},
+  "tool_calls_per_seat": {"df-seat-integrator": 572, "df-seat-builder": 445, "df-seat-reviewer": 375}
+}
