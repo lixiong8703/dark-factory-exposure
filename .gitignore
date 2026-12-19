@@ -1,7 +1,15 @@
+# credentials never enter this repository
+.env
+.env.*
+*.key
+*.pem
+credentials*
+*secret*
+__pycache__/
+*.pyc
+.venv/
 venv/
 venv_new/
-.venv/
-__pycache__/
 *.db
 *.log
 .pytest_cache/
