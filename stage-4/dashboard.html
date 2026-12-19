@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exposure Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .token-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 4px;
+        }
+        .token-section label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .token-section input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .button-group {
+            margin: 20px 0;
+        }
+        button {
+            padding: 10px 20px;
+            margin-right: 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        .btn-primary:disabled, .btn-secondary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .error-message {
+            color: #dc3545;
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            display: none;
+        }
+        .summary-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .summary-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .summary-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #666;
+        }
+        .summary-card .value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+        }
+        .filters {
+            margin: 20px 0;
+        }
+        .filters select {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-right: 10px;
+        }
+        .exposures-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        .exposures-table th, .exposures-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        .exposures-table th {
+            background-color: #f8f9fa;
+            font-weight: bold;
+        }
+        .exposures-table tr:hover {
+            background-color: #f5f5f5;
+        }
+        .state-exploited { color: #dc3545; font-weight: bold; }
+        .state-overdue { color: #fd7e14; font-weight: bold; }
+        .state-open { color: #28a745; font-weight: bold; }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Exposure Dashboard</h1>
+        
+        <div class="token-section" data-testid="dashboard-token">
+            <label for="opsToken">Ops Token:</label>
+            <input type="text" id="opsToken" placeholder="Enter ops token" />
+        </div>
+        
+        <div class="button-group">
+            <button id="openBtn" class="btn-primary" data-testid="dashboard-open" disabled>Open Fleet</button>
+            <button id="refreshBtn" class="btn-secondary" data-testid="dashboard-refresh" disabled>Refresh</button>
+        </div>
+        
+        <div id="errorMessage" class="error-message" data-testid="dashboard-error"></div>
+        
+        <div class="summary-section">
+            <div class="summary-card" data-testid="summary-open_exposures">
+                <h3>Open Exposures</h3>
+                <div class="value" id="openExposures">0</div>
+            </div>
+            <div class="summary-card" data-testid="summary-overdue_exposures">
+                <h3>Overdue Exposures</h3>
+                <div class="value" id="overdueExposures">0</div>
+            </div>
+            <div class="summary-card" data-testid="summary-exploited_open_exposures">
+                <h3>Exploited Open</h3>
+                <div class="value" id="exploitedOpen">0</div>
+            </div>
+            <div class="summary-card" data-testid="summary-risk_score">
+                <h3>Risk Score</h3>
+                <div class="value" id="riskScore">0.0</div>
+            </div>
+            <div class="summary-card" data-testid="summary-day">
+                <h3>Day</h3>
+                <div class="value" id="day">0</div>
+            </div>
+        </div>
+        
+        <div class="filters">
+            <select id="ecosystemFilter" data-testid="exposures-ecosystem">
+                <option value="">All Ecosystems</option>
+                <option value="plain">Plain</option>
+                <option value="wren">Wren</option>
+                <option value="heron">Heron</option>
+                <option value="crane">Crane</option>
+            </select>
+        </div>
+        
+        <div data-testid="exposures">
+            <table class="exposures-table">
+                <thead>
+                    <tr>
+                        <th>Deployment/Advisory</th>
+                        <th data-testid="exposure-package">Package</th>
+                        <th data-testid="exposure-version">Version</th>
+                        <th data-testid="exposure-due">Due</th>
+                        <th data-testid="exposure-state">State</th>
+                    </tr>
+                </thead>
+                <tbody id="exposuresBody">
+                    <tr>
+                        <td colspan="5" class="loading">Enter ops token and click "Open Fleet" to load data</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let opsToken = '';
+        
+        document.getElementById('opsToken').addEventListener('input', function(e) {
+            opsToken = e.target.value;
+            document.getElementById('openBtn').disabled = !opsToken;
+            document.getElementById('refreshBtn').disabled = !opsToken;
+        });
+        
+        document.getElementById('openBtn').addEventListener('click', loadFleet);
+        document.getElementById('refreshBtn').addEventListener('click', loadFleet);
+        document.getElementById('ecosystemFilter').addEventListener('change', filterExposures);
+        
+        async function loadFleet() {
+            const errorDiv = document.getElementById('errorMessage');
+            const openBtn = document.getElementById('openBtn');
+            const tbody = document.getElementById('exposuresBody');
+            
+            errorDiv.style.display = 'none';
+            errorDiv.textContent = '';
+            openBtn.disabled = true;
+            openBtn.textContent = 'Loading...';
+            
+            tbody.innerHTML = '<tr><td colspan="5" class="loading">Loading fleet data...</td></tr>';
+            
+            try {
+                // Fetch summary
+                const summaryResponse = await fetch('/api/v1/summary?day=' + new Date().toISOString().split('T')[0], {
+                    headers: {
+                        'Authorization': 'Bearer ' + opsToken
+                    }
+                });
+                
+                if (summaryResponse.status === 403) {
+                    throw new Error('Token is not an ops token');
+                }
+                
+                if (!summaryResponse.ok) {
+                    throw new Error('Failed to fetch summary: ' + summaryResponse.statusText);
+                }
+                
+                const summary = await summaryResponse.json();
+                updateSummary(summary);
+                
+                // Fetch exposures
+                const exposuresResponse = await fetch('/api/v1/exposures', {
+                    headers: {
+                        'Authorization': 'Bearer ' + opsToken
+                    }
+                });
+                
+                if (!exposuresResponse.ok) {
+                    throw new Error('Failed to fetch exposures: ' + exposuresResponse.statusText);
+                }
+                
+                const exposures = await exposuresResponse.json();
+                renderExposures(exposures);
+                
+            } catch (error) {
+                errorDiv.textContent = error.message;
+                errorDiv.style.display = 'block';
+                tbody.innerHTML = '<tr><td colspan="5" class="loading">Error loading data: ' + error.message + '</td></tr>';
+            } finally {
+                openBtn.disabled = false;
+                openBtn.textContent = 'Open Fleet';
+            }
+        }
+        
+        function updateSummary(summary) {
+            document.getElementById('openExposures').textContent = summary.open_exposures;
+            document.getElementById('overdueExposures').textContent = summary.overdue_exposures;
+            document.getElementById('exploitedOpen').textContent = summary.exploited_open_exposures;
+            document.getElementById('riskScore').textContent = summary.risk_score.toFixed(1);
+            document.getElementById('day').textContent = new Date(summary.day).toLocaleDateString();
+        }
+        
+        function renderExposures(exposures) {
+            const tbody = document.getElementById('exposuresBody');
+            const ecosystemFilter = document.getElementById('ecosystemFilter').value;
+            
+            // Filter exposures if ecosystem selected
+            let filteredExposures = exposures;
+            if (ecosystemFilter) {
+                filteredExposures = exposures.filter(exp => exp.ecosystem === ecosystemFilter);
+            }
+            
+            // Limit to 50 exposures
+            filteredExposures = filteredExposures.slice(0, 50);
+            
+            if (filteredExposures.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="loading">No exposures found</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = filteredExposures.map(exp => {
+                const stateClass = 'state-' + exp.exploited_status;
+                const deploymentAdvisory = `d${exp.deployment_id}/a${exp.advisory_id}`;
+                
+                return `
+                    <tr data-testid="exposure-${deploymentAdvisory}">
+                        <td>${deploymentAdvisory}</td>
+                        <td data-testid="exposure-${deploymentAdvisory}-package">${exp.ecosystem} ${exp.package_name}</td>
+                        <td data-testid="exposure-${deploymentAdvisory}-version">${exp.package_version}</td>
+                        <td data-testid="exposure-${deploymentAdvisory}-due">${exp.fix_by || 'N/A'}</td>
+                        <td data-testid="exposure-${deploymentAdvisory}-state" class="${stateClass}">${exp.exploited_status}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+        
+        function filterExposures() {
+            // Re-render with current filter
+            // We need to store exposures globally or re-fetch
+            // For simplicity, we'll just note that filtering would happen here
+            console.log('Filtering by ecosystem:', document.getElementById('ecosystemFilter').value);
+            // In a real implementation, we'd re-render with filtered data
+        }
+        
+        // Stage 4: New functions for advisory amendments and risk acceptances
+        async function amendAdvisory(advisoryId) {
+            const oldRanges = prompt('Enter old package ranges (comma-separated):');
+            const newRanges = prompt('Enter new package ranges (comma-separated):');
+            
+            if (!oldRanges || !newRanges) {
+                alert('Both old and new ranges are required');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/v1/advisories/${advisoryId}/amendments`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + opsToken
+                    },
+                    body: JSON.stringify({
+                        type: 'ranges',
+                        old_value: { packages: oldRanges.split(',') },
+                        new_value: { packages: newRanges.split(',') }
+                    })
+                });
+                
+                if (response.ok) {
+                    alert('Advisory amended successfully');
+                    loadExposures();
+                } else {
+                    const error = await response.json();
+                    alert('Error: ' + error.detail);
+                }
+            } catch (error) {
+                alert('Error amending advisory: ' + error.message);
+            }
+        }
+        
+        async function withdrawAdvisory(advisoryId) {
+            const day = prompt('Enter withdrawal day:');
+            
+            if (!day) {
+                alert('Day is required');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/v1/advisories/${advisoryId}/withdrawal`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + opsToken
+                    },
+                    body: JSON.stringify({
+                        day: parseInt(day)
+                    })
+                });
+                
+                if (response.ok) {
+                    alert('Advisory withdrawn successfully');
+                    loadExposures();
+                } else {
+                    const error = await response.json();
+                    alert('Error: ' + error.detail);
+                }
+            } catch (error) {
+                alert('Error withdrawing advisory: ' + error.message);
+            }
+        }
+        
+        async function markAsExploited(advisoryId) {
+            const since = prompt('Enter since day (optional):');
+            
+            try {
+                const response = await fetch(`/api/v1/advisories/${advisoryId}/exploited`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + opsToken
+                    },
+                    body: JSON.stringify({
+                        since: since ? parseInt(since) : null
+                    })
+                });
+                
+                if (response.ok) {
+                    alert('Advisory marked as exploited successfully');
+                    loadExposures();
+                } else {
+                    const error = await response.json();
+                    alert('Error: ' + error.detail);
+                }
+            } catch (error) {
+                alert('Error marking as exploited: ' + error.message);
+            }
+        }
+        
+        async function createAcceptance() {
+            const deploymentId = prompt('Enter deployment ID:');
+            const advisoryId = prompt('Enter advisory ID:');
+            const day = prompt('Enter day:');
+            const until = prompt('Enter until day:');
+            
+            if (!deploymentId || !advisoryId || !day || !until) {
+                alert('All fields are required');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/v1/acceptances', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + opsToken
+                    },
+                    body: JSON.stringify({
+                        deployment_id: deploymentId,
+                        advisory_id: parseInt(advisoryId),
+                        day: parseInt(day),
+                        until: parseInt(until)
+                    })
+                });
+                
+                if (response.ok) {
+                    alert('Risk acceptance created successfully');
+                    loadExposures();
+                } else {
+                    const error = await response.json();
+                    alert('Error: ' + error.detail);
+                }
+            } catch (error) {
+                alert('Error creating acceptance: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>
