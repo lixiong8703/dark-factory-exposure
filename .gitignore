@@ -1,0 +1,10 @@
+# credentials never enter this repository
+.env
+.env.*
+*.key
+*.pem
+credentials*
+*secret*
+__pycache__/
+*.pyc
+.venv/
